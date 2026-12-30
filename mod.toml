@@ -1,0 +1,8 @@
+name = "Quicksilver (Port)"
+version = "0.3.0-pengvin.1"
+author = "ApolloVulpez (port: SilentProvider244)"
+description = "Port of QuicksilverVI by ApolloVulpez: the world slows down, you keep moving. B or A + D-pad left starts it."
+library = "libquicksilver.so"
+requires = ["vise"]
+abi = "1.9"
+enabled = false
