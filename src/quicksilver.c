@@ -170,7 +170,8 @@ static void starten(void){if(!access(marke,F_OK)){setze(0);stand=-1;hinweis(tdeu
 static int bereitS;static volatile int drin,taktnr;
 static void vtick(void*u,double dt){if(!stand){if(__atomic_load_n(&bereitS,5)<120)return;u64 gs=0;syscall(SYS_arch_prctl,ARCH_GET_GS,&gs);if(!gs){static int z;if(!z++)say("Takt ohne Windows-Umgebung, Mod bleibt aus");stand=-1;return;}starten();return;}
  if(stand<0)return;static int nt,an0,seit;static double en;double j=jetztS();if(j>en||nt<2){en=j+0.5;eschreiben();}nt++;taktnr++;if(nt==600)gemein();seh_start(pvhol);{jmp_buf b;if(!_setjmp(b)){seh_rand(&b);seh_rein(1);drin=1;tick(tuser,dt);}seh_rein(0);seh_rand(0);drin=0;}
- int an=B8(0x84ee8);if(an!=an0){an0=an;seit=nt;say("Zeitlupe %s, Welt %.2f, du %.1f, Zeitwaechter %u Treffer, %u angepasst",an?"an":"aus",BF(0x84000),BF(0x84010),wtreffer,wpasst);if(an){setze(1);hilfe_bauen(0);}else hbis=0;}if(nt==900||nt-seit==900)setze(0);}
+ int an=B8(0x84ee8);if(an&&B8(0x8acdf)&&BF(0x843dc)<0)BF(0x843dc)=1.03f; // Standhoehe vorgeben: die Mod misst sie sonst erst, wenn der Koerper im Boden steckt
+ if(an!=an0){an0=an;seit=nt;say("Zeitlupe %s, Welt %.2f, du %.1f, Zeitwaechter %u Treffer, %u angepasst",an?"an":"aus",BF(0x84000),BF(0x84010),wtreffer,wpasst);if(an){setze(1);hilfe_bauen(0);}else hbis=0;}if(nt==900||nt-seit==900)setze(0);}
 __attribute__((visibility("hidden"))) int qs_init(const vise_host_api_v1*h,vise_plugin_info_v1*i){V=h;void**f=(void**)&h->log;vlog0=f[0];vcap0=f[3];vnat0=f[6];vifc0=f[7];vname0=f[8];if(i){i->size=sizeof*i;i->abi_major=1;i->abi_minor=10;i->name=(vise_str_view_t){"Quicksilver (Port)",18};i->version=(vise_str_view_t){"0.3.0",5};i->author=(vise_str_view_t){"ApolloVulpez",12};}vise_handle_t t;return h->register_tick(h->ctx,vtick,0,&t);}
 static void einbl(uintptr_t u,const pengvin_overlay_t*o){if(!o||stand!=1||!o->text||!o->measure)return;hud_zeichnen(o);hilfe_zeichnen(o);}
 static void zu(uintptr_t u){if(wan)waechter(0);if(stand==1)setze(0);}
