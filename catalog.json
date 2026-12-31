@@ -8,7 +8,7 @@
       "name": "Quicksilver (QuicksilverVI port)",
       "version": "0.3.0-pengvin.2",
       "author": "ApolloVulpez; PengVIn port by SilentProvider244",
-      "updated": "2026-12-31T01:31:46Z",
+      "updated": "2026-12-31T01:31:51Z",
       "category": "Gameplay",
       "summary": "Port of ApolloVulpez' QuicksilverVI: the world slows down, you keep moving.",
       "description": "QuicksilverVI 0.3.0 by ApolloVulpez, ported to PengVIn. The world slows down to 5 % while you run, jump and hit at your own speed, with knockback, an electric trail and running on water. Original mod: https://github.com/ApolloVulpez/QuicksilverVI. The police react by default; a switch in the mod's settings turns that off. English and German.",
