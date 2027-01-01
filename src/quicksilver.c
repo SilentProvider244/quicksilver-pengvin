@@ -26,7 +26,9 @@ static double jetztS(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);r
 #define BF(r) (*(volatile float*)(base+(r)))
 #define B64(r) (*(volatile u64*)(base+(r)))
 // ---- Thread-Speicher des Plugins
-__attribute__((used,visibility("hidden"))) W u64*tls_holen(void){if(!meinTls){u8*d=calloc(1,tlslen+tlszero+64);memcpy(d,tlsraw,tlslen);u64*a=calloc(64,8);a[0]=(u64)d;meinTls=a;}return meinTls;}
+static pthread_key_t tlsweg;static int tlswegda;static void tlsfrei(void*p){u64*a=p;meinTls=0;free((void*)a[0]);free(a);}
+__attribute__((constructor)) static void tlsstart(void){Dl_info d;if(dladdr((void*)tlsfrei,&d)&&dlopen(d.dli_fname,RTLD_NOW|RTLD_NODELETE))tlswegda=!pthread_key_create(&tlsweg,tlsfrei);}
+__attribute__((used,visibility("hidden"))) W u64*tls_holen(void){if(!meinTls){u8*d=calloc(1,tlslen+tlszero+64);u64*a=calloc(64,8);if(!d||!a)abort();memcpy(d,tlsraw,tlslen);a[0]=(u64)d;meinTls=a;if(tlswegda)pthread_setspecific(tlsweg,a);}return meinTls;}
 #define TLSSTUB(name,vor) __asm__(".text\n.hidden " #name "\n.globl " #name "\n" #name ":\npushfq\npush %rax\npush %rcx\npush %rdx\npush %r8\npush %r9\npush %r10\npush %r11\npush %rbp\nmov %rsp,%rbp\nsub $144,%rsp\nand $-16,%rsp\n" \
  "movups %xmm0,32(%rsp)\nmovups %xmm1,48(%rsp)\nmovups %xmm2,64(%rsp)\nmovups %xmm3,80(%rsp)\nmovups %xmm4,96(%rsp)\nmovups %xmm5,112(%rsp)\ncall tls_holen\n" \
  "movups 32(%rsp),%xmm0\nmovups 48(%rsp),%xmm1\nmovups 64(%rsp),%xmm2\nmovups 80(%rsp),%xmm3\nmovups 96(%rsp),%xmm4\nmovups 112(%rsp),%xmm5\n" \
@@ -95,9 +97,14 @@ static W void* threadM(void*s,u64 st,void*fn,void*arg,u32 fl,u32*id){u64 r=(u64)
 enum{A_AN,A_PLUS,A_MINUS,A_RESET,A_KRAFT,A_WLANGS,A_WSCHNELL,A_N};
 static struct{const char*id,*en,*de;u8 vk;u32 pad;u32 feld;pengvin_action_id_t a;}ak[A_N]={
  {"slowmo","Slow motion on / off","Zeitlupe an / aus",'B',1<<2|1<<8,0x84028},{"faster","Faster (you)","Schneller (du)",0x63,1<<9,0x8402c},{"slower","Slower (you)","Langsamer (du)",0x61,1<<8,0x84030},{"normal","Normal speed (you)","Normales Tempo (du)",0x60,1<<7,0x84034},
- {"abilities","Abilities on / off","Kraefte an / aus",0x65,1<<13,0x84038},{"world_slower","World slower","Welt langsamer",0x67,1<<1|1<<8,0x8403c},{"world_faster","World faster","Welt schneller",0x69,1<<1|1<<9,0x84040}};
+ {"abilities","Abilities on / off","Effekte an / aus",0x65,1<<13,0x84038},{"world_slower","World slower","Welt langsamer",0x67,1<<1|1<<8,0x8403c},{"world_faster","World faster","Welt schneller",0x69,1<<1|1<<9,0x84040}};
 #define VK0 0x88
-static int akda(int i){return ak[i].a&&H->actions_ext.is_down&&H->actions_ext.is_down(H->actions_ext.ctx,ak[i].a);}
+#ifdef TESTLAUF
+static int tl_taste(int vk);
+#else
+#define tl_taste(v) 0
+#endif
+static int akda(int i){if(tl_taste(i+1))return 1;return ak[i].a&&H->actions_ext.is_down&&H->actions_ext.is_down(H->actions_ext.ctx,ak[i].a);}
 static int akvoll(int i){int n=akda(i);if(!n)return 0;int an=B8(0x84ee8);if(i==A_KRAFT)return an; // sonst schaltet jeder Druck auf R3 unbemerkt die Kraefte aus
  if(i==A_PLUS||i==A_MINUS||i==A_RESET)return an&&!akda(A_AN)&&!akda(A_WLANGS)&&!akda(A_WSCHNELL);return 1;}
 static W int keyM(int vk){vk&=255;if(vk>=VK0&&vk<VK0+A_N)return akvoll(vk-VK0)?0x8000:0;if(vk>=0x10&&vk<=0x12){int l=0xa0+2*(vk-0x10);return H->input.is_key_down(l)||H->input.is_key_down(l+1)?0x8000:0;}return vk>6&&H->input.is_key_down(vk)?0x8000:0;}
@@ -125,13 +132,13 @@ static host mh={0x58,1,10,(void*)7,{mlog,mreg,mgut,mcap,mno,mno,mnat,mifc,mname}
 // ---- Einstellungen: PengVIns Menue ist die einzige Quelle, die Werte gehen direkt in das Plugin
 enum{E_HUD,E_HILFE,E_MASSE,E_SPUR,E_STOSS,E_AUTOS,E_LEUTE,E_WASSER,E_N};
 static struct{const char*id,*en,*de,*ben,*bde;u32 feld;pengvin_config_id_t c;}es[E_N]={
- {"show_hud","Show the speed display","Tempo-Anzeige zeigen","World speed, your speed and abilities at the bottom of the screen.","Tempo der Welt, dein Tempo und die Kraefte unten im Bild.",0x84020},
- {"show_keys","Show the keys","Tasten zeigen","Lists the keys and buttons for a few seconds when slow motion starts.","Zeigt Tasten und Controller-Knoepfe kurz an, wenn die Zeitlupe startet.",0},
+ {"show_hud","Show the speed display","Tempo-Anzeige zeigen","World speed, your speed and abilities at the bottom of the screen.","Tempo der Welt, dein Tempo und die Effekte unten im Bild.",0x84020},
+ {"show_keys","Show the keys","Tasten zeigen","Lists the keys and buttons for a few seconds when slow motion starts.","Zeigt die Tasten kurz an, wenn die Zeitlupe startet.",0},
  {"extreme_mass","Extreme mass","Extreme Masse","You are much heavier while slow motion is on.","In der Zeitlupe bist du viel schwerer.",0x8401a},
- {"electric_trail","Electric trail","Blitzspur","Sky-blue sparks on hands and feet.","Hellblaue Funken an Haenden und Fuessen.",0x8401b},
- {"knockback","Knock things away","Umrennen","People, cars and objects you run into take your speed.","Leute, Autos und Dinge, in die du rennst, uebernehmen dein Tempo.",0x84022},
- {"punch_cars","Punches throw cars","Schlaege werfen Autos","","",0x84025},{"punch_people","Punches throw people","Schlaege werfen Leute","","",0x84024},
- {"water_walk","Run on water","Uebers Wasser laufen","","",0x84021}};
+ {"electric_trail","Electric trail","Blitzspur","Sky-blue sparks on hands and feet.","Hellblaue Funken am Spieler.",0x8401b},
+ {"knockback","Knock things away","Umrennen","People, cars and objects you run into take your speed.","Leute, Autos und Dinge, in die du rennst, fliegen mit deinem Tempo weg.",0x84022},
+ {"punch_cars","Punches throw cars","Autos wegschlagen","","",0x84025},{"punch_people","Punches throw people","Leute wegschlagen","","",0x84024},
+ {"water_walk","Run on water","Auf Wasser laufen","","",0x84021}};
 static pengvin_config_id_t mcfg;static int mda;
 static int ewert(int i){return es[i].c&&H->config.get_bool?H->config.get_bool(H->config.ctx,es[i].c):1;}
 static void emelden(void){int d=tdeutsch();for(int i=0;i<A_N;i++)if(H->actions.register_action){pengvin_action_desc_t x={sizeof x};x.id=TU(ak[i].id);x.label=TU(d?ak[i].de:ak[i].en);x.description=TU("");x.default_key.vk=ak[i].vk;x.default_pad.buttons=ak[i].pad;ak[i].a=H->actions.register_action(H->actions.ctx,&x);if(!ak[i].a)say("Taste %s nicht angenommen",ak[i].id);}
@@ -161,28 +168,34 @@ static int laden(void){
  if(!H->code.add_function_table(H->code.ctx,base+pdrva,pdn,(u64)base)){say("Fehlerbehandlung nicht angenommen");return 0;}return 1;}
 // ---- Absturzsicherung: liegt die Marke vom letzten Mal noch da, bleibt die Mod aus
 static char marke[600];static void setze(int an){if(an){int f=open(marke,O_WRONLY|O_CREAT|O_CLOEXEC,0644);if(f>=0)close(f);}else unlink(marke);}
-static void hinweis(const char*t){say("%s",t);H->toast(H->ctx,(pengvin_utf8_t){(void*)t,strlen(t)},12000);}
-static void starten(void){if(!access(marke,F_OK)){setze(0);stand=-1;hinweis(tdeutsch()?"Quicksilver bleibt dieses Mal aus: Das Spiel wurde zuletzt unerwartet beendet. Nach dem naechsten Neustart geht es wieder.":"Quicksilver stays off this time: the game closed unexpectedly before. It works again after the next restart.");return;}
+// Eine Tafel zeigt eine Zeile und schneidet nach 342 Punkten ab (werkzeuge/tafelbreite.py), Umlaute fehlen der Schrift: je Zeile eine Tafel
+static void hinweis(const char*t){char b[300];snprintf(b,300,"%s",t);for(char*q=b;*q;q++)if(*q=='\n')*q=' ';say("%s",b);snprintf(b,300,"%s",t);for(char*r,*z=strtok_r(b,"\n",&r);z;z=strtok_r(0,"\n",&r))H->toast(H->ctx,(pengvin_utf8_t){(void*)z,strlen(z)},12000);}
+static void starten(void){if(!access(marke,F_OK)){setze(0);stand=-1;hinweis(tdeutsch()?"Quicksilver bleibt dieses Mal aus.\nDas Spiel wurde unerwartet beendet.\nBeim Start danach geht es wieder.":"Quicksilver stays off this time.\nThe game closed unexpectedly before.\nIt works again after a restart.");return;}
  setze(1);double a=jetztS();say("Plugin wird geladen");if(!laden()){stand=-1;setze(0);return;}int r=((W int(*)(void*,u32,void*))(base+rd32(raw+rd32(raw+60)+24+16)))(base,1,0);say("DllMain %d",r);if(!r){stand=-1;setze(0);return;}
  vise_plugin_info_v1 info;memset(&info,0,sizeof info);info.size=sizeof info;r=((W int(*)(void*,void*))(base+0x21a10))(&mh,&info);if(stsammeln)spuelen();
  say("Start %d, Bild an %p, %u Spielstellen geschrieben, %u nicht, Zeitstellen %d, %.0f ms",r,base,stgut,stschlecht,B32(0x8dff8),(jetztS()-a)*1000);stand=r||!tick?-1:1;if(stand<0)setze(0);}
 #include "anzeige.h"
 static int bereitS;static volatile int drin,taktnr;
+static void testlauf(void);
 static void vtick(void*u,double dt){if(!stand){if(__atomic_load_n(&bereitS,5)<120)return;u64 gs=0;syscall(SYS_arch_prctl,ARCH_GET_GS,&gs);if(!gs){static int z;if(!z++)say("Takt ohne Windows-Umgebung, Mod bleibt aus");stand=-1;return;}starten();return;}
- if(stand<0)return;static int nt,an0,seit;static double en;double j=jetztS();if(j>en||nt<2){en=j+0.5;eschreiben();}nt++;taktnr++;if(nt==600)gemein();seh_start(pvhol);{jmp_buf b;if(!_setjmp(b)){seh_rand(&b);seh_rein(1);drin=1;tick(tuser,dt);}seh_rein(0);seh_rand(0);drin=0;}
+ if(stand<0)return;static int nt,an0,seit;static double en;double j=jetztS();if(j>en||nt<2){en=j+0.5;eschreiben();}nt++;taktnr++;if(nt==600)gemein();{static int sz;if(!sz&&++sz){int de=hdeutsch();tsprache(de);say("Sprache des Spiels: %d, Texte %s",hsprache,de?"Deutsch":"Englisch");}}seh_start(pvhol);{jmp_buf b;if(!_setjmp(b)){seh_rand(&b);seh_rein(1);drin=1;tick(tuser,dt);}seh_rein(0);seh_rand(0);drin=0;}
  int an=B8(0x84ee8);if(an&&B8(0x8acdf)&&BF(0x843dc)<0)BF(0x843dc)=1.03f; // Standhoehe vorgeben: die Mod misst sie sonst erst, wenn der Koerper im Boden steckt
- if(an!=an0){an0=an;seit=nt;say("Zeitlupe %s, Welt %.2f, du %.1f, Zeitwaechter %u Treffer, %u angepasst",an?"an":"aus",BF(0x84000),BF(0x84010),wtreffer,wpasst);if(an){setze(1);hilfe_bauen(0);}else hbis=0;}if(nt==900||nt-seit==900)setze(0);}
+ if(an!=an0){an0=an;seit=nt;say("Zeitlupe %s, Welt %.2f, du %.1f, Zeitwaechter %u Treffer, %u angepasst",an?"an":"aus",BF(0x84000),BF(0x84010),wtreffer,wpasst);if(an){setze(1);hilfe_bauen(0);}else hbis=0;}if(nt==900||nt-seit==900)setze(0);
+#ifdef TESTLAUF
+ testlauf();
+#endif
+}
 __attribute__((visibility("hidden"))) int qs_init(const vise_host_api_v1*h,vise_plugin_info_v1*i){V=h;void**f=(void**)&h->log;vlog0=f[0];vcap0=f[3];vnat0=f[6];vifc0=f[7];vname0=f[8];if(i){i->size=sizeof*i;i->abi_major=1;i->abi_minor=10;i->name=(vise_str_view_t){"Quicksilver (Port)",18};i->version=(vise_str_view_t){"0.3.0",5};i->author=(vise_str_view_t){"ApolloVulpez",12};}vise_handle_t t;return h->register_tick(h->ctx,vtick,0,&t);}
 static void einbl(uintptr_t u,const pengvin_overlay_t*o){if(!o||stand!=1||!o->text||!o->measure)return;hud_zeichnen(o);hilfe_zeichnen(o);}
 static void zu(uintptr_t u){if(wan)waechter(0);if(stand==1)setze(0);}
 // Hat VISE die Mod nach einem Fehler stillgelegt, darf die Welt nicht in der Zeitlupe haengen bleiben
 static void notaus(void){static const char n[]="MISC::SET_TIME_SCALE";uint64_t a[1],r[4];float e=1;a[0]=0;memcpy(a,&e,4);waechter(0);u64 g=B64(0x8cc68);if(g){*(u32*)(g+0xa54)=0;*(u64*)(g+0x850)=0;}B8(0x84ee8)=0;if(H->natives.resolve&&H->natives.invoke)pruf(H->natives.resolve(TU(n)),a,1,r);}
 static void takt(uintptr_t u,uint32_t f,double dt,bool da){if(da)polizei_takt(stand==1&&base&&B8(0x84ee8));if(da)__atomic_add_fetch(&bereitS,1,5);
- static int nr,wie;if(stand==1&&drin&&taktnr==nr){if(++wie>120&&da){stand=-2;seh_rein(0);setze(0);notaus();hinweis(tdeutsch()?"Quicksilver wurde nach einem Fehler gestoppt. Nach einem Neustart des Spiels geht es wieder.":"Quicksilver stopped after an error. Restart the game to use it again.");}}else wie=0;nr=taktnr;}
+ static int nr,wie;if(stand==1&&drin&&taktnr==nr){if(++wie>120&&da){stand=-2;seh_rein(0);setze(0);notaus();hinweis(tdeutsch()?"Quicksilver nach einem Fehler gestoppt.\nSpiel neu starten, dann geht es wieder.":"Quicksilver stopped after an error.\nRestart the game to use it again.");}}else wie=0;nr=taktnr;}
 static void anmelden(uintptr_t u,pengvin_utf8_t n,pengvin_utf8_t p){char b[1500];int k=snprintf(b,1500,"{\"name\":\"%s\",\"dir\":\"%s\",\"init\":\"0x%lx\",\"shutdown\":\"0x0\"}",mid,mdir,(u64)qs_init);static const char t[]="vise:register_plugin";H->events.emit(H->events.ctx,(pengvin_utf8_t){(void*)t,sizeof t-1},(pengvin_utf8_t){(void*)b,k},1);}
 static void hknopf(uintptr_t u,pengvin_config_id_t i){hilfe_bauen(1);}
 __attribute__((visibility("default"))) bool pengvin_mod_entry(const pengvin_host_api_t*h,pengvin_mod_callbacks_t*c){if(!h||h->abi_version!=PENGVIN_MOD_ABI_VERSION||h->size<offsetof(pengvin_host_api_t,line)||h->title_base!=GAME)return false;static pengvin_host_api_t kop;memcpy(&kop,h,h->size<sizeof kop?h->size:sizeof kop);H=&kop;
  snprintf(mdir,512,"%.*s",(int)h->mod_dir.len,(char*)h->mod_dir.data);snprintf(mid,64,"%.*s",(int)h->mod_id.len,(char*)h->mod_id.data);Dl_info di;if(dladdr((void*)qs_init,&di))dlopen(di.dli_fname,RTLD_NOW|RTLD_NODELETE);snprintf(marke,600,"%.*s/startet",(int)h->data_dir.len,(char*)h->data_dir.data);
- polizei_melden("Police react to Quicksilver","Polizei reagiert auf Quicksilver","What you do in slow motion counts and can bring you a wanted level. Off: no wanted level while slow motion is on.","Was du in der Zeitlupe anrichtest, zaehlt und bringt Fahndungssterne. Aus: keine Sterne, solange die Zeitlupe laeuft.");emelden();
+ polizei_melden("Police react to Quicksilver","Polizei reagiert auf Quicksilver","What you do in slow motion counts and can bring you a wanted level. Off: no wanted level while slow motion is on.","Was du in der Zeitlupe anrichtest, gilt als deine Tat und bringt Fahndungssterne. Aus: keine Sterne in der Zeitlupe.");emelden();
  if(H->config.register_button)H->config.register_button(H->config.ctx,TU("keys_now"),TU(tdeutsch()?"Tasten jetzt zeigen":"Show the keys now"),TU(""),hknopf,0);
  c->size=sizeof*c;c->tick=takt;c->shutdown=zu;c->overlay=einbl;H->events.subscribe(H->events.ctx,TU("vise:ready"),anmelden,0);anmelden(0,(pengvin_utf8_t){0},(pengvin_utf8_t){0});return true;}
