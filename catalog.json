@@ -6,19 +6,19 @@
       "id": "quicksilver",
       "added": "2026-12-30T21:03:46Z",
       "name": "Quicksilver (QuicksilverVI port)",
-      "version": "0.3.0-pengvin.3",
+      "version": "0.3.0-pengvin.4",
       "author": "ApolloVulpez; PengVIn port by SilentProvider244",
-      "updated": "2027-01-01T08:59:09Z",
+      "updated": "2027-01-02T04:47:11Z",
       "category": "Gameplay",
       "summary": "Port of ApolloVulpez' QuicksilverVI: the world slows down, you keep moving.",
       "description": "QuicksilverVI 0.3.0 by ApolloVulpez, ported to PengVIn. The world slows down to 5 % while you run, jump and hit at your own speed, with knockback, an electric trail and running on water. Original mod: https://github.com/ApolloVulpez/QuicksilverVI. The police react by default; a switch in the mod's settings turns that off. English and German.",
       "library": "libquicksilver.so",
       "prebuilt": {
         "repo": "SilentProvider244/quicksilver-pengvin",
-        "tag": "v0.3.0-pengvin.3",
-        "asset": "quicksilver-0.3.0-pengvin.3.zip",
-        "sha256": "10458b8b1bb0d9a0d6978397439a54295b7b2d705458226c608f8b0cf8ae8057",
-        "size": 290256
+        "tag": "v0.3.0-pengvin.4",
+        "asset": "quicksilver-0.3.0-pengvin.4.zip",
+        "sha256": "c82a653a32af2d82ff9ca71f1670826dc0f715ecc0ba24daf1781fdd8a262c35",
+        "size": 290964
       },
       "requires": [
         "vise"
