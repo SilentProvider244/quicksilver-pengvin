@@ -104,10 +104,8 @@ static int tl_taste(int vk);
 #else
 #define tl_taste(v) 0
 #endif
-static int akda(int i){if(tl_taste(i+1))return 1;return ak[i].a&&H->actions_ext.is_down&&H->actions_ext.is_down(H->actions_ext.ctx,ak[i].a);}
-static int akvoll(int i){int n=akda(i);if(!n)return 0;int an=B8(0x84ee8);if(i==A_KRAFT)return an; // sonst schaltet jeder Druck auf R3 unbemerkt die Kraefte aus
- if(i==A_PLUS||i==A_MINUS||i==A_RESET)return an&&!akda(A_AN)&&!akda(A_WLANGS)&&!akda(A_WSCHNELL);return 1;}
-static W int keyM(int vk){vk&=255;if(vk>=VK0&&vk<VK0+A_N)return akvoll(vk-VK0)?0x8000:0;if(vk>=0x10&&vk<=0x12){int l=0xa0+2*(vk-0x10);return H->input.is_key_down(l)||H->input.is_key_down(l+1)?0x8000:0;}return vk>6&&H->input.is_key_down(vk)?0x8000:0;}
+#include "aktionen.h"
+static W int keyM(int vk){vk&=255;if(vk>7&&tl_taste(vk))return 0x8000;if(vk>=VK0&&vk<VK0+A_N)return akvoll(vk-VK0)?0x8000:0;if(vk>=0x10&&vk<=0x12){int l=0xa0+2*(vk-0x10);return H->input.is_key_down(l)||H->input.is_key_down(l+1)?0x8000:0;}return vk>6&&H->input.is_key_down(vk)?0x8000:0;}
 static short xs(float f){f=f>1?1:f<-1?-1:f;return f*32767;}
 static W u32 padM(u32 n,u8*o){pengvin_pad_t p={0};if(n>3||!o||!H->input.pad_state||!H->input.pad_state(n,&p))return 1167;static const u16 x[14]={0x10,0x20,0x1000,0x2000,0x4000,0x8000,1,2,4,8,0x100,0x200,0x40,0x80};u16 b=0;for(int i=0;i<14;i++)if(p.buttons>>i&1)b|=x[i];
  static volatile u32 nr;u8 g[12];memcpy(g,&b,2);float l=p.left_trigger,r=p.right_trigger;g[2]=(l<0?0:l>1?1:l)*255;g[3]=(r<0?0:r>1?1:r)*255;short s[4]={xs(p.left_x),xs(p.left_y),xs(p.right_x),xs(p.right_y)};memcpy(g+4,s,8);u32 k=__atomic_add_fetch(&nr,1,5);memcpy(o,&k,4);memcpy(o+4,g,12);return 0;}
@@ -199,3 +197,7 @@ __attribute__((visibility("default"))) bool pengvin_mod_entry(const pengvin_host
  polizei_melden("Police react to Quicksilver","Polizei reagiert auf Quicksilver","What you do in slow motion counts and can bring you a wanted level. Off: no wanted level while slow motion is on.","Was du in der Zeitlupe anrichtest, gilt als deine Tat und bringt Fahndungssterne. Aus: keine Sterne in der Zeitlupe.");emelden();
  if(H->config.register_button)H->config.register_button(H->config.ctx,TU("keys_now"),TU(tdeutsch()?"Tasten jetzt zeigen":"Show the keys now"),TU(""),hknopf,0);
  c->size=sizeof*c;c->tick=takt;c->shutdown=zu;c->overlay=einbl;H->events.subscribe(H->events.ctx,TU("vise:ready"),anmelden,0);anmelden(0,(pengvin_utf8_t){0},(pengvin_utf8_t){0});return true;}
+#ifdef TESTLAUF
+#include "../gemeinsam/testlauf.h"
+#include "testplan.h"
+#endif
